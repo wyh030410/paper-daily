@@ -41,3 +41,31 @@ def test_falls_back_to_deepseek():
 def test_no_provider_configured_is_a_clear_error():
     with pytest.raises(ValueError, match="未配置 LLM"):
         build_llm(_settings())
+
+
+def test_plain_method_wraps_reply_text_without_tools():
+    """Default "plain" method: no tools / tool_choice, reply text -> schema."""
+    from langchain_core.messages import AIMessage
+    from pydantic import BaseModel
+
+    from config.settings import _message_text
+
+    class Out(BaseModel):
+        core_contribution: str
+
+    llm = build_llm(
+        _settings(
+            llm_base_url="https://relay.example.com/v1",
+            llm_api_key="sk-test",
+            llm_model="some-model",
+        )
+    )
+    chain = llm.with_structured_output(Out)
+    # first step is the bare model (no bound tools), last step wraps the text
+    assert chain.first is llm
+    assert chain.last.invoke(AIMessage(content="  贡献。 ")) == Out(core_contribution="贡献。")
+
+    blocks = [{"type": "thinking", "thinking": "..."}, {"type": "text", "text": "要点"}]
+    assert _message_text(AIMessage(content=blocks)) == "要点"
+    with pytest.raises(ValueError):
+        _message_text(AIMessage(content=""))

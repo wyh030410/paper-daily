@@ -237,7 +237,9 @@ def make_dispatch_node(settings: Settings, store_factory, notifier_factory):
                         logger.info("dispatch[%s][%s]: ok", uid, name)
                     except Exception as exc:  # isolate per-channel
                         status[name] = f"err:{exc}"
-                        logger.error("dispatch[%s][%s]: 失败 %s", uid, name, exc)
+                        logger.error(
+                            "dispatch[%s][%s]: 失败 %s", uid, name, exc, exc_info=True
+                        )
                 if not notifiers:
                     logger.warning("dispatch[%s]: 该用户无可用投递渠道", uid)
                 ud["delivery_status"] = status

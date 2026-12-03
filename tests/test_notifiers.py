@@ -11,12 +11,13 @@ from digest.notifiers import EmailNotifier, IlinkNotifier
 # --------------------------- EmailNotifier ---------------------------
 
 class _FakeSMTP:
-    """Records login / sendmail; usable as a context manager."""
+    """Records login / send_message; usable as a context manager."""
 
     instances: list["_FakeSMTP"] = []
 
-    def __init__(self, host, port, timeout=None):
+    def __init__(self, host, port, local_hostname=None, timeout=None):
         self.host, self.port = host, port
+        self.local_hostname = local_hostname
         self.started_tls = False
         self.logged_in = None
         self.sent = None
@@ -34,8 +35,8 @@ class _FakeSMTP:
     def login(self, user, password):
         self.logged_in = (user, password)
 
-    def sendmail(self, sender, recipients, body):
-        self.sent = (sender, recipients, body)
+    def send_message(self, msg, from_addr=None, to_addrs=None):
+        self.sent = (from_addr, to_addrs, msg.as_string())
 
 
 def _email_notifier(port=587):
@@ -171,3 +172,22 @@ def test_ilink_uploads_and_sends_file_with_attachment(tmp_path):
             p.stop()
     keys = [k for k, _ in record]
     assert keys == ["text", "upload", "file"]
+
+
+def test_ehlo_hostname_falls_back_when_fqdn_is_not_ascii():
+    """A non-ASCII machine/network name must not break the SMTP handshake."""
+    from digest.notifiers import _ehlo_hostname
+
+    with patch("digest.notifiers.socket.getfqdn", return_value="wyh\u7684\u7535\u8111"):
+        assert _ehlo_hostname() == "localhost"
+    with patch("digest.notifiers.socket.getfqdn", return_value="host.example.com"):
+        assert _ehlo_hostname() == "host.example.com"
+
+
+def test_email_passes_ascii_safe_local_hostname():
+    _FakeSMTP.instances = []
+    with patch("digest.notifiers.smtplib.SMTP", _FakeSMTP), patch(
+        "digest.notifiers.socket.getfqdn", return_value="\u4e3b\u673a"
+    ):
+        _email_notifier().send(subject="s", markdown="x", plaintext="x")
+    assert _FakeSMTP.instances[-1].local_hostname == "localhost"

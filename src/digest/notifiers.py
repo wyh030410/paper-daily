@@ -8,12 +8,28 @@ from __future__ import annotations
 
 import asyncio
 import smtplib
+import socket
 from abc import ABC, abstractmethod
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from pathlib import Path
 
 import markdown as md_lib
+
+
+def _ehlo_hostname() -> str:
+    """ASCII-safe name for SMTP EHLO.
+
+    smtplib defaults to socket.getfqdn(), which on some networks / machine
+    names contains non-ASCII characters and makes the whole send fail with
+    "'ascii' codec can't encode ...". Fall back to "localhost" in that case.
+    """
+    try:
+        name = socket.getfqdn()
+        name.encode("ascii")
+        return name if name and " " not in name else "localhost"
+    except (UnicodeError, OSError):
+        return "localhost"
 
 
 class Notifier(ABC):
@@ -79,18 +95,24 @@ class EmailNotifier(Notifier):
         msg.attach(MIMEText(plaintext, "plain", "utf-8"))
         msg.attach(MIMEText(html, "html", "utf-8"))
 
+        local = _ehlo_hostname()
         if self._port == 465:
-            with smtplib.SMTP_SSL(self._host, self._port, timeout=30) as smtp:
+            with smtplib.SMTP_SSL(
+                self._host, self._port, local_hostname=local, timeout=30
+            ) as smtp:
                 self._login_and_send(smtp, msg)
         else:
-            with smtplib.SMTP(self._host, self._port, timeout=30) as smtp:
+            with smtplib.SMTP(
+                self._host, self._port, local_hostname=local, timeout=30
+            ) as smtp:
                 smtp.starttls()
                 self._login_and_send(smtp, msg)
 
     def _login_and_send(self, smtp: smtplib.SMTP, msg: MIMEMultipart) -> None:
         if self._user and self._password:
             smtp.login(self._user, self._password)
-        smtp.sendmail(self._sender, self._recipients, msg.as_string())
+        # send_message serialises headers/body safely (non-ASCII included).
+        smtp.send_message(msg, from_addr=self._sender, to_addrs=self._recipients)
 
 
 class IlinkNotifier(Notifier):

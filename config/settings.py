@@ -18,10 +18,12 @@ PROJECT_ROOT = CONFIG_DIR.parent
 
 DEFAULT_USER_AGENT = "paper-daily/0.1 (+https://arxiv.org)"
 DEFAULT_DEEPSEEK_MODEL = "deepseek-chat"
-# How structured output is requested on an OpenAI-compatible endpoint.
-# "function_calling" is the most widely supported (relays translate it to the
-# upstream's tool use); "json_schema" / "json_mode" are alternatives.
-DEFAULT_LLM_STRUCTURED_METHOD = "function_calling"
+# How the extraction result is requested on an OpenAI-compatible endpoint.
+#   "plain"            (default) ordinary chat completion; the reply text is the
+#                      contribution. No tools / response_format, so it works on
+#                      every endpoint and model (some reject forced tool_choice).
+#   "function_calling" / "json_schema" / "json_mode": LangChain structured output.
+DEFAULT_LLM_STRUCTURED_METHOD = "plain"
 DEFAULT_TOP_N = 30
 DEFAULT_DATA_DIR = PROJECT_ROOT / "data"
 DEFAULT_EMPTY_RESULT_STRATEGY = "placeholder"  # "placeholder" | "skip"
@@ -211,15 +213,22 @@ def _build_compat_llm(settings: Settings):
     class _CompatChat(ChatOpenAI):
         """ChatOpenAI whose structured output defaults to the configured method.
 
-        The summarizer calls ``with_structured_output(schema)`` with no method;
-        ChatOpenAI's own default (json_schema) is not supported by every relay,
-        so we default to the configured one (function_calling unless overridden).
+        The summarizer calls ``with_structured_output(schema)`` with no method.
+        With "plain" we skip tools / response_format entirely and wrap the reply
+        text into the schema's single text field; otherwise we delegate to
+        LangChain with the configured method.
         """
 
         def with_structured_output(self, schema=None, *, method=None, **kwargs):
-            return super().with_structured_output(
-                schema, method=method or default_method, **kwargs
-            )
+            chosen = method or default_method
+            if chosen == "plain":
+                from langchain_core.runnables import RunnableLambda
+
+                field = next(iter(schema.model_fields))
+                return self | RunnableLambda(
+                    lambda msg: schema(**{field: _message_text(msg)})
+                )
+            return super().with_structured_output(schema, method=chosen, **kwargs)
 
     kwargs: dict = {
         "model": settings.llm_model,
@@ -232,6 +241,25 @@ def _build_compat_llm(settings: Settings):
     if settings.llm_temperature is not None:
         kwargs["temperature"] = settings.llm_temperature
     return _CompatChat(**kwargs)
+
+
+def _message_text(message) -> str:
+    """Plain text of a chat reply (content may be a str or a list of blocks)."""
+    content = getattr(message, "content", message)
+    if isinstance(content, str):
+        text = content
+    else:
+        parts = []
+        for block in content or []:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and block.get("type") == "text":
+                parts.append(block.get("text", ""))
+        text = "".join(parts)
+    text = text.strip()
+    if not text:
+        raise ValueError("LLM 返回了空内容")
+    return text
 
 
 def _build_deepseek_llm(settings: Settings):
