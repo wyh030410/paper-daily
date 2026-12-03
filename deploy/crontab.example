@@ -1,0 +1,83 @@
+# paper_daily — unattended daily arXiv digest via cron.
+#
+# Install with:  crontab deploy/crontab.example   (after editing the path)
+# Inspect with:  crontab -l
+#
+# ============================================================================
+# WHY THE TIMING MATTERS  (the one real trap of this deployment)
+# ============================================================================
+# arXiv announces new submissions around 00:00 US Eastern on publishing days.
+# The job MUST fire AFTER that, then be converted into the VPS clock. To dodge
+# the twice-a-year daylight-saving shift, we express the schedule in UTC and
+# add a settle buffer:
+#
+#     US Eastern midnight  =  04:00 UTC   (EDT, summer / daylight saving)
+#                          =  05:00 UTC   (EST, winter / standard time)
+#     + 1-2 h for the feed to settle   ->   fire at 06:00 UTC
+#
+#   06:00 UTC is safely past both cases all year, so no DST re-tuning needed.
+#
+# arXiv has no new listings on weekends (announcements run Mon-Fri). The job
+# still fires daily; on a no-listing day the pipeline just emits an
+# empty-result digest (or silently skips, per EMPTY_RESULT_STRATEGY) — no harm.
+#
+# ============================================================================
+# TIMEZONE: pin cron to UTC so the line below is DST-proof
+# ============================================================================
+# CRON_TZ is honoured by Vixie cron / cronie (most Linux VPSes). If your cron
+# does NOT support it, instead set the whole VPS to UTC once:
+#     sudo timedatectl set-timezone UTC
+# ...and the same 06:00 line then means 06:00 UTC.
+CRON_TZ=UTC
+
+# Optional: have cron email you if a run exits non-zero. run.sh already keeps
+# full per-day logs, so this is just a failure pager. Leave unset to disable.
+# MAILTO=you@example.com
+
+# ----------------------------------------------------------------------------
+# m  h  dom mon dow   command
+# ----------------------------------------------------------------------------
+# EDIT THE PATH to wherever you `git clone`d the repo on the VPS.
+0 6 * * *   /home/deploy/paper-daily/deploy/run.sh >/dev/null 2>&1
+
+# Notes:
+#  - run.sh tees everything into logs/paper-daily-<date>.log, so cron's own
+#    stdout/stderr is discarded above. Drop the `>/dev/null 2>&1` (and set
+#    MAILTO) if you'd rather cron mail you the output.
+#  - run.sh must be executable:   chmod +x deploy/run.sh
+#  - To backfill a specific announcement day manually, run it by hand:
+#        deploy/run.sh 2026-06-15
+
+
+# ============================================================================
+# OPTIONAL: systemd timer equivalent (use INSTEAD of the cron line above)
+# ============================================================================
+# Some prefer systemd for journald logging + `systemctl list-timers`. Drop the
+# two units below into /etc/systemd/system/, then:
+#     sudo systemctl daemon-reload
+#     sudo systemctl enable --now paper-daily.timer
+#     systemctl list-timers paper-daily.timer      # confirm next fire (UTC)
+#
+# --- /etc/systemd/system/paper-daily.service ---
+# [Unit]
+# Description=paper_daily arXiv digest (one-shot)
+# After=network-online.target
+# Wants=network-online.target
+#
+# [Service]
+# Type=oneshot
+# User=deploy
+# WorkingDirectory=/home/deploy/paper-daily
+# ExecStart=/home/deploy/paper-daily/deploy/run.sh
+#
+# --- /etc/systemd/system/paper-daily.timer ---
+# [Unit]
+# Description=Run paper_daily daily after arXiv announces (06:00 UTC)
+#
+# [Timer]
+# # OnCalendar is interpreted in UTC here, matching the cron reasoning above.
+# OnCalendar=*-*-* 06:00:00 UTC
+# Persistent=true        # catch up if the VPS was off at fire time
+#
+# [Install]
+# WantedBy=timers.target

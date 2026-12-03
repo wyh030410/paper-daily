@@ -1,0 +1,90 @@
+# 个人版关键词：AI agent 方向，重点是 agent harness 与「agent 任务是否完成」的评测 / 判定。
+# 大小写不敏感、按词边界匹配，空格与连字符等价，末尾复数（s / es）自动兼容
+# （见 src/digest/filters.py）。所以写 "agent" 就够了，不用再写 "agents"。
+#
+# 打分 = 命中的不同关键词的权重之和；>= min_score 才保留，再按分数取前 N 篇
+# （N 由长度档位决定：brief 5 / standard 15 / comprehensive 40）。
+# 思路：泛词（agent）只给 1 分保证召回；越贴近你研究的词组权重越高，
+# 让 harness / 评测类论文排到日报最前面。
+groups:
+  # 泛 agent：保证召回
+  agent:
+    - agent
+    - agentic
+    - multi-agent
+    - llm agent
+    - autonomous agent
+    - tool use
+    - tool calling
+    - function calling
+    - agent framework
+    - model context protocol
+
+  # 具体的 agent 形态：coding / computer-use / web
+  coding_agent:
+    - coding agent
+    - code agent
+    - software engineering agent
+    - SWE-bench
+    - SWE-agent
+    - computer use
+    - computer-use agent
+    - web agent
+    - GUI agent
+    - terminal agent
+
+  # harness：agent 外面那层运行框架
+  harness:
+    - harness
+    - agent harness
+    - scaffolding
+    - scaffold
+    - agent loop
+    - context engineering
+    - context management
+    - tool harness
+    - sandbox
+    - agent runtime
+    - subagent
+    - orchestration
+    - long-horizon
+    - agent memory
+
+  # agent 评测 / 任务完成判定
+  agent_eval:
+    - agent evaluation
+    - agent benchmark
+    - evaluation harness
+    - eval harness
+    - task completion
+    - task success
+    - llm as a judge
+    - llm judge
+    - trajectory evaluation
+    - outcome verification
+    - verifier
+    - environment state
+    - file system
+    - filesystem
+    - reward hacking
+
+# 解析顺序：keyword_weights[kw] > group_weights[group] > 1.0
+group_weights:
+  agent: 1.0
+  coding_agent: 1.5
+  harness: 2.0
+  agent_eval: 2.0
+
+keyword_weights:
+  # 单独出现时含义太泛的词降权，需要和别的词一起命中才有分量
+  scaffold: 1.0
+  scaffolding: 1.0
+  sandbox: 1.0
+  orchestration: 1.0
+  long-horizon: 1.0
+  verifier: 1.0
+  environment state: 1.0
+  file system: 1.0
+  filesystem: 1.0
+
+min_score: 1.0            # 加权分阈值（含），低于则丢弃。嫌日报太杂就调到 2.0

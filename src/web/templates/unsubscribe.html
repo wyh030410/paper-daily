@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block heading %}退订确认{% endblock %}
+{% block content %}
+  {% if user.status == "unsubscribed" %}
+    <p class="ok">✓ 你已退订，次日起不再收到日报。</p>
+    <form method="post" action="/prefs">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="resubscribe">
+      <button type="submit">重新订阅</button>
+    </form>
+  {% else %}
+    <p>确认退订论文日报？退订后次日起不再收到，可随时通过本页面重新订阅。</p>
+    <form method="post" action="/unsubscribe">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button type="submit" class="danger">确认退订</button>
+    </form>
+  {% endif %}
+  <p class="hint" style="margin-top:2rem">
+    <a href="/prefs?token={{ token }}">返回偏好设置</a>
+  </p>
+{% endblock %}

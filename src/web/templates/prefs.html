@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block content %}
+  {% if saved %}<p class="ok">✓ 已保存，次日日报生效。</p>{% endif %}
+
+  <p class="hint">订阅状态：
+    {% if user.status == "active" %}已订阅{% else %}<span class="danger">已退订</span>{% endif %}
+  </p>
+
+  {% if user.status == "unsubscribed" %}
+    <form method="post" action="/prefs">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="resubscribe">
+      <button type="submit">重新订阅</button>
+    </form>
+  {% endif %}
+
+  <form method="post" action="/prefs">
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <label>关键词组别（不填任何组则使用全局默认）</label>
+    <p class="hint">
+      每个组别一张卡片：填组名 + 权重，下方文本框每行一个关键词。命中关键词按所在组权重累加，达到阈值才入选。<br>
+      最多 {{ max_groups }} 组、单组 ≤ {{ max_keywords_per_group }} 条、合计 ≤ {{ max_total_keywords }} 条。
+    </p>
+
+    <div id="groups"></div>
+    <div class="group-actions">
+      <button type="button" id="add-group">＋ 添加组</button>
+      <button type="button" id="load-defaults">载入 keywords.yaml 默认组别</button>
+    </div>
+
+    <label for="min_score">入选阈值 min_score</label>
+    <input type="number" id="min_score" name="min_score" step="0.1" min="0"
+           value="{{ '%g' % min_score }}">
+    <p class="hint">加权得分 ≥ 此值的论文才入选；默认 1.0（任一权重 1.0 的关键词命中即入选）。</p>
+
+    <label for="length">日报长度</label>
+    <select id="length" name="length">
+      {% for value, text in length_choices %}
+        <option value="{{ value }}" {% if value == user.length.value %}selected{% endif %}>{{ text }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="sort_by">排序方式</label>
+    <select id="sort_by" name="sort_by">
+      {% for value, text in sort_choices %}
+        <option value="{{ value }}" {% if value == user.sort_by.value %}selected{% endif %}>{{ text }}</option>
+      {% endfor %}
+    </select>
+    <p class="hint">两种方式都会在每篇论文上显示相关度分数与命中关键词；按相关度时为一条按分数从高到低排列的列表。</p>
+
+    <button type="submit">保存</button>
+  </form>
+
+  <p class="hint" style="margin-top:2rem">
+    <a href="/unsubscribe?token={{ token }}">退订日报</a>
+  </p>
+
+  <template id="group-card">
+    <div class="group-card">
+      <div class="group-head">
+        <input type="text" name="group_name" placeholder="组名（如：智能体）" class="group-name">
+        <input type="number" name="group_weight" step="0.1" min="0" value="1" class="group-weight"
+               title="组权重">
+        <button type="button" class="remove-group" title="移除该组">✕</button>
+      </div>
+      <textarea name="group_keywords" rows="4" spellcheck="false"
+                placeholder="每行一个关键词，例如：&#10;agent&#10;multi-agent"></textarea>
+    </div>
+  </template>
+
+  <script>
+    const GROUPS = {{ groups_json | tojson }};
+    const DEFAULTS = {{ defaults_json | tojson }};
+    const container = document.getElementById("groups");
+    const tpl = document.getElementById("group-card");
+
+    function addCard(group) {
+      const node = tpl.content.firstElementChild.cloneNode(true);
+      node.querySelector(".group-name").value = group.name || "";
+      node.querySelector(".group-weight").value =
+        group.weight === undefined ? 1 : group.weight;
+      node.querySelector("textarea").value = (group.keywords || []).join("\n");
+      node.querySelector(".remove-group").addEventListener("click", () => node.remove());
+      container.appendChild(node);
+    }
+
+    function currentNames() {
+      return Array.from(container.querySelectorAll(".group-name"))
+        .map(i => i.value.trim());
+    }
+
+    document.getElementById("add-group").addEventListener("click", () => addCard({}));
+    document.getElementById("load-defaults").addEventListener("click", () => {
+      const have = new Set(currentNames());
+      DEFAULTS.forEach(g => { if (!have.has(g.name)) { addCard(g); have.add(g.name); } });
+    });
+
+    // Initial render: existing groups, or one empty card to start from.
+    if (GROUPS.length) GROUPS.forEach(addCard);
+    else addCard({});
+  </script>
+{% endblock %}

@@ -1,0 +1,30 @@
+# 朋友批量初始化清单（scripts/add_users.py 的输入）。
+#
+# 用法：
+#   copy config\onboarding.example.yaml config\onboarding.yaml
+#   # 填入真实邮箱与各自偏好，然后：
+#   .\.venv\Scripts\python.exe scripts/add_users.py --dry-run   # 先只校验
+#   .\.venv\Scripts\python.exe scripts/add_users.py             # 写入 data/users.jsonl
+#
+# config/onboarding.yaml 含邮箱（PII），已在 .gitignore 中排除，不要提交。
+# 关键词组别可用「关键词提示词模板」让 LLM 生成：scripts/keyword_prompt_template.md
+#
+# 约束（与偏好中心一致，超出会被拒绝）：
+#   最多 10 组、单组 ≤ 20 词、合计 ≤ 50 词；组名 ≤ 32 字符、单词 ≤ 64 字符；权重 ∈ [0, 10]。
+
+users:
+  # 写全的例子：自定义关键词组 + 档位
+  - email: alice@example.com
+    length: standard            # brief(≈5篇) | standard(≈15篇) | comprehensive(≈40篇)，默认 standard
+    min_score: 1.0              # 加权得分阈值，默认 1.0（权重 1.0 的词命中一个即入选）
+    self_service: false         # true 才放行 Web 偏好中心（让本人自助改），代管填 false
+    groups:
+      agent: [agent, agentic, multi-agent, tool use, llm agent]   # 简写：纯列表 => 权重 1.0
+      rl: [reinforcement learning, RLHF, GRPO, policy optimization]
+      harness:                  # 完整写法：噪声大的方向显式降权
+        weight: 0.5             # 单独命中不足以入选，需第二个信号佐证
+        keywords: [evaluation harness, scaffolding, context engineering]
+
+  # 最简例子：不写 groups => 回退全局 keywords.yaml 默认关键词
+  - email: bob@example.com
+    length: brief

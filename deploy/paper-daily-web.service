@@ -1,0 +1,47 @@
+# paper_daily — self-service preference center (S6), a RESIDENT web service.
+#
+# This is separate from the daily digest cron (deploy/crontab.example): the
+# cron stays one-shot and untouched. This unit keeps a uvicorn process alive so
+# users can manage preferences any time. A crash here does NOT affect the cron.
+#
+# Install:
+#   sudo cp deploy/paper-daily-web.service /etc/systemd/system/
+#   # edit User / WorkingDirectory / paths below to match your clone, then:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now paper-daily-web.service
+#   systemctl status paper-daily-web.service
+#   journalctl -u paper-daily-web -f          # live logs
+#
+# Requires the web extra installed in the venv:
+#   .venv/bin/pip install -e '.[web]'
+# and PREF_TOKEN_SECRET + PUBLIC_BASE_URL set in the project .env.
+
+[Unit]
+Description=paper_daily preference center (FastAPI/uvicorn, resident)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=deploy
+WorkingDirectory=/home/deploy/paper-daily
+# .env holds PREF_TOKEN_SECRET / PUBLIC_BASE_URL / SMTP_* etc.
+EnvironmentFile=/home/deploy/paper-daily/.env
+# Chinese digest + logs: keep stdout/stderr UTF-8 under a C-locale service shell.
+Environment=PYTHONUTF8=1
+# Bind localhost only; Caddy reverse-proxies TLS on 443 (see Caddyfile.example).
+Environment=PREFS_WEB_HOST=127.0.0.1
+Environment=PREFS_WEB_PORT=8000
+ExecStart=/home/deploy/paper-daily/.venv/bin/python -m web
+Restart=always
+RestartSec=3
+
+# --- light hardening (this service only reads/writes the repo's data dir) ---
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/deploy/paper-daily/data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+# [已退役 / DEPRECATED — S5] 收件人已迁移为 per-user：data/users.jsonl。
+# 本文件不再被 load_settings 读取，仅作迁移源保留。
+# 迁移：.\.venv\Scripts\python.exe scripts/migrate_recipients_to_users.py
+# 之后编辑 data/users.jsonl 维护用户（关键词 / 分类 / 长度档位 / 渠道）。
+recipients:
+  - zqy2357@outlook.com
+#  - 354367621@qq.com # 孙雪原
+#  - rucica0307@gmail.com # 牢露
+#  - 2495831502@qq.com  # zby
+#  - 481348704@qq.com  # lyy

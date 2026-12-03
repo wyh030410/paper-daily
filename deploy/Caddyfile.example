@@ -1,0 +1,33 @@
+# paper_daily — Caddy reverse proxy for the S6 preference center.
+#
+# Caddy fetches + renews a Let's Encrypt cert automatically, terminates TLS on
+# 443, and proxies to the uvicorn service bound on 127.0.0.1:8000
+# (paper-daily-web.service). uvicorn is never exposed to the public directly.
+#
+# Setup:
+#   1) Point a subdomain's DNS A/AAAA record at this VPS, e.g.
+#        prefs.example.com  ->  <vps ip>
+#      This subdomain must equal PUBLIC_BASE_URL in .env (without scheme), so
+#      the footer links Caddy serves match what the cron signs.
+#   2) Put this block in /etc/caddy/Caddyfile (edit the domain + email), then:
+#        sudo systemctl reload caddy
+#   3) Verify:  curl https://prefs.example.com/healthz   -> {"status":"ok"}
+#
+# Rotating PREF_TOKEN_SECRET invalidates every existing footer link at once —
+# note this in your runbook before changing it.
+
+prefs.example.com {
+	# Email for Let's Encrypt expiry notices (optional but recommended).
+	tls you@example.com
+
+	encode gzip
+
+	reverse_proxy 127.0.0.1:8000
+
+	# Don't leak server internals.
+	header -Server
+
+	log {
+		output file /var/log/caddy/paper-daily-prefs.log
+	}
+}

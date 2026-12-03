@@ -1,0 +1,9 @@
+# 订阅的 arXiv 分类。改这里即生效，无需改代码。
+# 个人版：聚焦 agent / harness / agent 评测，去掉了原版里与此无关的
+# cs.RO、eess.SY、quant-ph、cond-mat.mtrl-sci（后者会让 "scaffold" 命中材料学论文）。
+categories:
+  - cs.AI
+  - cs.CL
+  - cs.LG
+  - cs.MA
+  - cs.SE

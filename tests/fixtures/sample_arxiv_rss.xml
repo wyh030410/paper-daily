@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:arxiv="http://arxiv.org/schemas/atom" version="2.0">
+  <channel>
+    <title>cs.AI updates on arXiv.org</title>
+    <link>https://arxiv.org/list/cs.AI/new</link>
+    <description>cs.AI updates</description>
+    <pubDate>Mon, 15 Jun 2026 00:00:00 -0400</pubDate>
+    <item>
+      <title>An Agentic Harness for Tool-Calling LLMs</title>
+      <link>https://arxiv.org/abs/2606.01234</link>
+      <description>We present a scaffolding framework for multi-agent tool use.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2606.01234v1</guid>
+      <pubDate>Mon, 15 Jun 2026 00:00:00 -0400</pubDate>
+      <category>cs.AI</category>
+      <category>cs.CL</category>
+      <dc:creator xmlns:dc="http://purl.org/dc/elements/1.1/">Ada Lovelace, Alan Turing</dc:creator>
+    </item>
+    <item>
+      <title>Crystal Structure Prediction with Diffusion Models</title>
+      <link>https://arxiv.org/abs/2606.05678</link>
+      <description>A diffusion approach for predicting inorganic crystal structures.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2606.05678v2</guid>
+      <pubDate>Mon, 15 Jun 2026 00:00:00 -0400</pubDate>
+      <category>cs.AI</category>
+    </item>
+    <item>
+      <title>Reinforcement Learning from Verifiable Rewards</title>
+      <link>https://arxiv.org/abs/2606.09999</link>
+      <description>We study RLVR and policy optimization for reasoning models.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2606.09999v1</guid>
+      <pubDate>Mon, 15 Jun 2026 00:00:00 -0400</pubDate>
+      <category>cs.LG</category>
+    </item>
+  </channel>
+</rss>
